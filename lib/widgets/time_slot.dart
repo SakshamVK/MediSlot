@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/theme/app_colors.dart';
+import '../core/theme/app_text.dart';
 
 class TimeSlot extends StatelessWidget {
   final String time;
@@ -21,48 +22,54 @@ class TimeSlot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final background = isUnavailable
-        ? AppColors.background
-        : isSelected
-        ? AppColors.primary
-        : AppColors.surface;
+    final Color background;
+    final Color foreground;
+    final Color outline;
 
-    final foreground = isUnavailable
-        ? AppColors.textSecondary
-        : isSelected
-        ? Colors.white
-        : AppColors.textPrimary;
+    if (isUnavailable) {
+      background = Colors.transparent;
+      foreground = AppColors.textSecondary.withValues(alpha: 0.65);
+      outline = AppColors.border;
+    } else if (isSelected) {
+      background = AppColors.primary;
+      foreground = Colors.white;
+      outline = AppColors.primary;
+    } else {
+      background = AppColors.surface;
+      foreground = AppColors.textPrimary;
+      outline = AppColors.border;
+    }
 
     return Semantics(
       button: true,
       enabled: !isUnavailable,
       selected: isSelected,
       label: isUnavailable ? '$time, unavailable' : time,
-      child: InkWell(
-        onTap: isUnavailable
-            ? null
-            : () {
-                HapticFeedback.selectionClick();
-                onTap(); // must be invoked, not just referenced
-              },
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 13),
-          decoration: BoxDecoration(
-            color: background,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: isSelected ? AppColors.primary : AppColors.border,
-            ),
-          ),
-          child: Text(
-            time,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: foreground,
-              decoration: isUnavailable ? TextDecoration.lineThrough : null,
+      onTap: isUnavailable ? null : onTap,
+      excludeSemantics: true,
+      child: Material(
+        color: background,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+          side: BorderSide(color: outline),
+        ),
+        child: InkWell(
+          onTap: isUnavailable
+              ? null
+              : () {
+                  HapticFeedback.selectionClick();
+                  onTap();
+                },
+          child: Center(
+            child: Text(
+              time,
+              style: AppText.label.copyWith(
+                color: foreground,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                decoration: isUnavailable ? TextDecoration.lineThrough : null,
+                decorationColor: foreground,
+              ),
             ),
           ),
         ),

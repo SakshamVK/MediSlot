@@ -4,10 +4,13 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../core/theme/app_colors.dart';
+import '../core/theme/app_text.dart';
 import '../models/appointment.dart';
+import '../models/doctor.dart';
 import '../providers/appointment_provider.dart';
 import '../providers/doctor_provider.dart';
 import '../services/notification_service.dart';
+import '../widgets/empty_notice.dart';
 
 class ConfirmationScreen extends ConsumerWidget {
   final String appointmentId;
@@ -30,7 +33,12 @@ class ConfirmationScreen extends ConsumerWidget {
     if (appointment == null) {
       return Scaffold(
         appBar: AppBar(),
-        body: const Center(child: Text('Appointment not found')),
+        body: EmptyNotice(
+          title: 'Appointment not found',
+          message: 'It may have been removed from this device.',
+          actionLabel: 'Back to home',
+          onAction: () => context.go('/'),
+        ),
       );
     }
 
@@ -39,7 +47,12 @@ class ConfirmationScreen extends ConsumerWidget {
     if (doctor == null) {
       return Scaffold(
         appBar: AppBar(),
-        body: const Center(child: Text('Doctor not found')),
+        body: EmptyNotice(
+          title: 'Doctor not found',
+          message: 'This profile is no longer available.',
+          actionLabel: 'Back to home',
+          onAction: () => context.go('/'),
+        ),
       );
     }
 
@@ -50,158 +63,45 @@ class ConfirmationScreen extends ConsumerWidget {
         if (!didPop) context.go('/');
       },
       child: Scaffold(
-        appBar: AppBar(
-          automaticallyImplyLeading: false,
-          title: const Text('Booking Confirmation'),
-        ),
+        // The tinted backdrop is what lifts the white slip off the page.
+        backgroundColor: AppColors.primaryLight,
         body: SafeArea(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.fromLTRB(20, 32, 20, 24),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SizedBox(height: 24),
-
-                Container(
-                  width: 100,
-                  height: 100,
-                  decoration: const BoxDecoration(
-                    color: AppColors.primaryLight,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.check_circle_rounded,
-                    color: AppColors.primary,
-                    size: 70,
-                  ),
-                ),
-
-                const SizedBox(height: 24),
-
-                const Text(
-                  'Appointment Confirmed!',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-
+                Text('Appointment booked', style: AppText.display),
                 const SizedBox(height: 8),
-
-                const Text(
-                  'Your appointment has been successfully booked.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: AppColors.textSecondary),
+                Text(
+                  'You can reschedule or cancel it from Appointments.',
+                  style: AppText.bodySoft,
                 ),
+                const SizedBox(height: 28),
 
-                const SizedBox(height: 32),
+                _Slip(doctor: doctor, appointment: appointment),
 
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'APPOINTMENT DETAILS',
-                        style: TextStyle(
-                          fontSize: 11,
-                          letterSpacing: 1,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-
-                      const SizedBox(height: 20),
-
-                      _detail('Doctor', doctor.name, Icons.person_outline),
-                      _detail(
-                        'Specialty',
-                        doctor.specialty,
-                        Icons.medical_services_outlined,
-                      ),
-                      _detail(
-                        'Date',
-                        DateFormat('dd MMM yyyy').format(appointment.date),
-                        Icons.calendar_today_outlined,
-                      ),
-                      _detail(
-                        'Time',
-                        appointment.timeSlot,
-                        Icons.access_time_rounded,
-                      ),
-                      _detail(
-                        'Clinic',
-                        doctor.clinicName,
-                        Icons.local_hospital_outlined,
-                      ),
-                      _detail(
-                        'Consultation Fee',
-                        '₹${doctor.consultationFee.toStringAsFixed(0)}',
-                        Icons.currency_rupee,
-                      ),
-
-                      const Divider(height: 30),
-
-                      const Text(
-                        'BOOKING ID',
-                        style: TextStyle(
-                          fontSize: 10,
-                          color: AppColors.textSecondary,
-                          letterSpacing: 1,
-                        ),
-                      ),
-
-                      const SizedBox(height: 6),
-
-                      SelectableText(
-                        appointment.shortId,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
-                          letterSpacing: 0.5,
-                          color: AppColors.primary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: 16),
-
+                const SizedBox(height: 20),
                 _ReminderNote(startsAt: appointment.startsAt),
-
                 const SizedBox(height: 28),
 
                 SizedBox(
                   width: double.infinity,
-                  height: 52,
-                  child: ElevatedButton.icon(
-                    onPressed: () {
-                      context.go('/appointments');
-                    },
-                    icon: const Icon(Icons.calendar_month),
-                    label: const Text('View My Appointments'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                    ),
+                  child: FilledButton(
+                    onPressed: () => context.go('/appointments'),
+                    child: const Text('View appointments'),
                   ),
                 ),
-
-                const SizedBox(height: 12),
-
-                TextButton(
-                  onPressed: () {
-                    context.go('/');
-                  },
-                  child: const Text('Back to Home'),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(64, 48),
+                    ),
+                    onPressed: () => context.go('/'),
+                    child: const Text('Back to home'),
+                  ),
                 ),
               ],
             ),
@@ -210,38 +110,178 @@ class ConfirmationScreen extends ConsumerWidget {
       ),
     );
   }
+}
 
-  Widget _detail(String label, String value, IconData icon) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 18),
-      child: Row(
-        children: [
-          Icon(icon, color: AppColors.primary, size: 20),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              label,
-              style: const TextStyle(
-                color: AppColors.textSecondary,
-                fontSize: 13,
-              ),
+/// The booking as a tear-off token: who and where above the perforation,
+/// when and the reference below it.
+class _Slip extends StatelessWidget {
+  final Doctor doctor;
+  final Appointment appointment;
+
+  const _Slip({required this.doctor, required this.appointment});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ClipPath(
+          clipper: const _SlipClipper(isTop: true),
+          child: Container(
+            color: AppColors.surface,
+            padding: const EdgeInsets.fromLTRB(24, 24, 24, 26),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(doctor.name, style: AppText.title),
+                const SizedBox(height: 2),
+                Text(
+                  doctor.specialty,
+                  style: AppText.label.copyWith(color: AppColors.primary),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  doctor.clinicName,
+                  style: AppText.body.copyWith(fontWeight: FontWeight.w600),
+                ),
+                Text(doctor.address, style: AppText.bodySoft),
+              ],
             ),
           ),
-          Flexible(
-            child: Text(
-              value,
-              textAlign: TextAlign.end,
-              style: const TextStyle(
-                fontWeight: FontWeight.w600,
-                fontSize: 13,
-                color: AppColors.textPrimary,
-              ),
+        ),
+        ClipPath(
+          clipper: const _SlipClipper(isTop: false),
+          child: Container(
+            color: AppColors.surface,
+            child: Stack(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 26, 24, 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        DateFormat('EEEE, d MMMM').format(appointment.date),
+                        style: AppText.bodySoft,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(appointment.timeSlot, style: AppText.figure),
+                      const SizedBox(height: 22),
+                      _row('Patient', appointment.patientName),
+                      _row(
+                        'Fee',
+                        '₹${doctor.consultationFee.toStringAsFixed(0)}',
+                      ),
+                      _row('Booking ID', appointment.shortId, selectable: true),
+                    ],
+                  ),
+                ),
+                const Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  height: 1,
+                  child: CustomPaint(painter: _PerforationPainter()),
+                ),
+              ],
             ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _row(String label, String value, {bool selectable = false}) {
+    final style = AppText.body.copyWith(fontWeight: FontWeight.w600);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(width: 100, child: Text(label, style: AppText.caption)),
+          Expanded(
+            child: selectable
+                ? SelectableText(
+                    value,
+                    style: style.copyWith(
+                      color: AppColors.primary,
+                      letterSpacing: 0.6,
+                    ),
+                  )
+                : Text(value, style: style),
           ),
         ],
       ),
     );
   }
+}
+
+/// Rounded outer corners plus a half-circle bite at each end of the
+/// perforation.
+class _SlipClipper extends CustomClipper<Path> {
+  final bool isTop;
+
+  const _SlipClipper({required this.isTop});
+
+  static const double _corner = 18;
+  static const double notchRadius = 11;
+
+  @override
+  Path getClip(Size size) {
+    const round = Radius.circular(_corner);
+
+    final body = Path()
+      ..addRRect(
+        RRect.fromRectAndCorners(
+          Offset.zero & size,
+          topLeft: isTop ? round : Radius.zero,
+          topRight: isTop ? round : Radius.zero,
+          bottomLeft: isTop ? Radius.zero : round,
+          bottomRight: isTop ? Radius.zero : round,
+        ),
+      );
+
+    final y = isTop ? size.height : 0.0;
+
+    final notches = Path()
+      ..addOval(Rect.fromCircle(center: Offset(0, y), radius: notchRadius))
+      ..addOval(
+        Rect.fromCircle(center: Offset(size.width, y), radius: notchRadius),
+      );
+
+    return Path.combine(PathOperation.difference, body, notches);
+  }
+
+  @override
+  bool shouldReclip(covariant _SlipClipper oldClipper) =>
+      oldClipper.isTop != isTop;
+}
+
+class _PerforationPainter extends CustomPainter {
+  const _PerforationPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = AppColors.textSecondary.withValues(alpha: 0.35)
+      ..strokeWidth = 1;
+
+    const dash = 6.0;
+    const gap = 5.0;
+
+    final end = size.width - _SlipClipper.notchRadius - 8;
+    var x = _SlipClipper.notchRadius + 8;
+
+    while (x < end) {
+      final stop = x + dash > end ? end : x + dash;
+      canvas.drawLine(Offset(x, 0.5), Offset(stop, 0.5), paint);
+      x += dash + gap;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 /// Tells the user whether a reminder was scheduled for this appointment.
@@ -288,7 +328,7 @@ class _ReminderNoteState extends State<_ReminderNote> {
               )
             : _note(
                 Icons.notifications_off_outlined,
-                'Notifications are off. Enable them in system settings '
+                'Notifications are off. Turn them on in system settings '
                 'to get a reminder.',
                 AppColors.warning,
               );
@@ -301,16 +341,8 @@ class _ReminderNoteState extends State<_ReminderNote> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Icon(icon, size: 18, color: color),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            text,
-            style: const TextStyle(
-              fontSize: 12,
-              color: AppColors.textSecondary,
-            ),
-          ),
-        ),
+        const SizedBox(width: 10),
+        Expanded(child: Text(text, style: AppText.caption)),
       ],
     );
   }

@@ -7,7 +7,7 @@ on the device.
 
 | Home | Doctor profile | Booking | Confirmation | My appointments |
 | :--: | :--: | :--: | :--: | :--: |
-| ![Home](docs/screenshots/home.png) | ![Doctor profile](docs/screenshots/doctor.png) | ![Booking](docs/screenshots/booking.png) | ![Confirmation](docs/screenshots/confirmation.png) | ![My appointments](docs/screenshots/appointments.png) |
+| ![Home](docs/screenshots/home.jpeg) | ![Doctor profile](docs/screenshots/doctor.jpeg) | ![Booking](docs/screenshots/booking.jpeg) | ![Confirmation](docs/screenshots/confirmation.jpeg) | ![My appointments](docs/screenshots/appointments.jpeg) |
 
 ## Features
 

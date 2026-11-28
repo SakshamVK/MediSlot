@@ -2,15 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
-import '../../core/errors/booking_exception.dart';
-import '../../core/theme/app_colors.dart';
-import '../../core/utils/slot_time.dart';
-import '../../data/mock_slots.dart';
-import '../../providers/appointment_provider.dart';
-import '../../providers/doctor_provider.dart';
-import '../../widgets/doctor_image.dart';
-import '../../widgets/time_slot.dart';
+import '../core/errors/booking_exception.dart';
+import '../core/theme/app_colors.dart';
+import '../core/theme/app_text.dart';
+import '../core/utils/slot_time.dart';
+import '../data/mock_slots.dart';
+import '../providers/appointment_provider.dart';
+import '../providers/doctor_provider.dart';
+import '../widgets/action_bar.dart';
+import '../widgets/date_strip.dart';
+import '../widgets/doctor_avatar.dart';
+import '../widgets/empty_notice.dart';
+import '../widgets/slot_picker.dart';
 
 class BookingScreen extends ConsumerStatefulWidget {
   final String doctorId;
@@ -22,16 +27,6 @@ class BookingScreen extends ConsumerStatefulWidget {
 }
 
 class _BookingScreenState extends ConsumerState<BookingScreen> {
-  static const List<String> _weekdays = [
-    'Mon',
-    'Tue',
-    'Wed',
-    'Thu',
-    'Fri',
-    'Sat',
-    'Sun',
-  ];
-
   final _formKey = GlobalKey<FormState>();
 
   final _nameController = TextEditingController();
@@ -81,8 +76,13 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
 
     if (doctor == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Book Appointment')),
-        body: const Center(child: Text('Doctor not found')),
+        appBar: AppBar(title: const Text('Book appointment')),
+        body: EmptyNotice(
+          title: 'Doctor not found',
+          message: 'This profile is no longer available.',
+          actionLabel: 'Back to doctors',
+          onAction: () => context.go('/'),
+        ),
       );
     }
 
@@ -98,179 +98,98 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
 
     final hasAvailableSlot = mockSlots.any((slot) => !isUnavailable(slot));
 
+    final fee = '₹${doctor.consultationFee.toStringAsFixed(0)}';
+    final summary = _selectedSlot == null
+        ? 'Choose a time'
+        : '${DateFormat('EEE d MMM').format(_selectedDate)}, $_selectedSlot';
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Book Appointment')),
+      appBar: AppBar(title: const Text('Book appointment')),
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
           children: [
-            _sectionTitle('Doctor'),
-            const SizedBox(height: 12),
+            Row(
+              children: [
+                DoctorAvatar(name: doctor.name, size: 48),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(doctor.name, style: AppText.name),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${doctor.specialty}, ${doctor.clinicName}',
+                        style: AppText.caption,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 24),
+            const Divider(),
+            const SizedBox(height: 24),
 
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: Row(
-                children: [
-                  ClipOval(
-                    child: DoctorImage(
-                      url: doctor.imageUrl,
-                      width: 54,
-                      height: 54,
-                      iconSize: 26,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          doctor.name,
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          doctor.specialty,
-                          style: const TextStyle(
-                            color: AppColors.textSecondary,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Text(
-                    '₹${doctor.consultationFee.toStringAsFixed(0)}',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.primary,
-                    ),
-                  ),
-                ],
-              ),
+            Row(
+              children: [
+                Text('Date', style: AppText.heading),
+                const Spacer(),
+                Text(
+                  DateFormat('MMMM yyyy').format(_selectedDate),
+                  style: AppText.caption,
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            DateStrip(
+              dates: _dates,
+              selected: _selectedDate,
+              onSelected: (date) {
+                setState(() {
+                  _selectedDate = date;
+                  _selectedSlot = null;
+                });
+              },
             ),
 
             const SizedBox(height: 28),
-            _sectionTitle('Select Date'),
-            const SizedBox(height: 14),
-
-            SizedBox(
-              height: 78,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: _dates.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 10),
-                itemBuilder: (context, index) {
-                  final date = _dates[index];
-                  final selected = date == _selectedDate;
-
-                  return GestureDetector(
-                    onTap: () {
-                      setState(() {
-                        _selectedDate = date;
-                        _selectedSlot = null;
-                      });
-                    },
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      width: 58,
-                      decoration: BoxDecoration(
-                        color: selected ? AppColors.primary : AppColors.surface,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: selected
-                              ? AppColors.primary
-                              : AppColors.border,
-                        ),
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            _weekdays[date.weekday - 1],
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: selected
-                                  ? Colors.white70
-                                  : AppColors.textSecondary,
-                            ),
-                          ),
-                          const SizedBox(height: 7),
-                          Text(
-                            '${date.day}',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                              color: selected
-                                  ? Colors.white
-                                  : AppColors.textPrimary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-
-            const SizedBox(height: 26),
-            _sectionTitle('Available Time Slots'),
-            const SizedBox(height: 14),
-
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: mockSlots.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 3,
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
-                childAspectRatio: 2.1,
-              ),
-              itemBuilder: (context, index) {
-                final slot = mockSlots[index];
-
-                return TimeSlot(
-                  time: slot,
-                  isSelected: _selectedSlot == slot,
-                  isUnavailable: isUnavailable(slot),
-                  onTap: () {
-                    setState(() {
-                      _selectedSlot = slot;
-                      _showSlotError = false;
-                    });
-                  },
-                );
+            Text('Time', style: AppText.heading),
+            const SizedBox(height: 12),
+            SlotPicker(
+              slots: mockSlots,
+              selected: _selectedSlot,
+              isUnavailable: isUnavailable,
+              onSelected: (slot) {
+                setState(() {
+                  _selectedSlot = slot;
+                  _showSlotError = false;
+                });
               },
             ),
 
             if (!hasAvailableSlot)
-              const Padding(
-                padding: EdgeInsets.only(top: 12),
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
                 child: Text(
-                  'No slots left on this date. Please pick another day.',
-                  style: TextStyle(color: AppColors.textSecondary),
+                  'No times left on this date. Pick another day.',
+                  style: AppText.bodySoft,
                 ),
               ),
 
             if (_showSlotError)
-              const Padding(
-                padding: EdgeInsets.only(top: 12),
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
                 child: Text(
-                  'Please select a time slot',
-                  style: TextStyle(color: AppColors.error, fontSize: 12),
+                  'Choose a time to continue.',
+                  style: AppText.caption.copyWith(color: AppColors.error),
                 ),
               ),
 
-            const SizedBox(height: 28),
-            _sectionTitle('Patient Information'),
+            const SizedBox(height: 32),
+            Text('Patient details', style: AppText.heading),
             const SizedBox(height: 14),
 
             TextFormField(
@@ -280,17 +199,16 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
               textInputAction: TextInputAction.next,
               maxLength: 60,
               decoration: const InputDecoration(
-                labelText: 'Patient Name',
-                prefixIcon: Icon(Icons.person_outline),
+                labelText: 'Patient name',
                 counterText: '',
               ),
               validator: (value) {
                 final name = value?.trim() ?? '';
 
-                if (name.isEmpty) return 'Please enter patient name';
-                if (name.length < 2) return 'Name is too short';
+                if (name.isEmpty) return 'Enter the patient name.';
+                if (name.length < 2) return 'Name is too short.';
                 if (RegExp(r'\d').hasMatch(name)) {
-                  return 'Name should not contain numbers';
+                  return 'Name can\'t contain numbers.';
                 }
                 return null;
               },
@@ -306,13 +224,13 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
               maxLength: 10,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               decoration: const InputDecoration(
-                labelText: 'Mobile Number',
-                prefixIcon: Icon(Icons.phone_outlined),
+                labelText: 'Mobile number',
+                prefixText: '+91  ',
                 counterText: '',
               ),
               validator: (value) {
                 if (value == null || !RegExp(r'^[6-9]\d{9}$').hasMatch(value)) {
-                  return 'Enter a valid 10-digit mobile number';
+                  return 'Enter a valid 10-digit mobile number.';
                 }
                 return null;
               },
@@ -327,87 +245,56 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
               maxLength: 200,
               textCapitalization: TextCapitalization.sentences,
               decoration: const InputDecoration(
-                labelText: 'Reason for Visit',
+                labelText: 'Reason for visit',
                 alignLabelWithHint: true,
-                prefixIcon: Icon(Icons.notes_rounded),
+                counterText: '',
               ),
               validator: (value) {
                 final reason = value?.trim() ?? '';
 
-                if (reason.isEmpty) return 'Please enter reason for visit';
+                if (reason.isEmpty) return 'Enter the reason for the visit.';
                 if (reason.length < 5) {
-                  return 'Please describe the reason in a few words';
+                  return 'Describe the reason in a few words.';
                 }
                 return null;
               },
             ),
-
-            const SizedBox(height: 24),
-
-            Container(
-              padding: const EdgeInsets.all(15),
-              decoration: BoxDecoration(
-                color: AppColors.primaryLight,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Row(
+          ],
+        ),
+      ),
+      bottomNavigationBar: ActionBar(
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(
-                    Icons.receipt_long_outlined,
-                    color: AppColors.primary,
-                  ),
-                  const SizedBox(width: 10),
-                  const Expanded(
-                    child: Text(
-                      'Consultation Fee',
-                      style: TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                  ),
                   Text(
-                    '₹${doctor.consultationFee.toStringAsFixed(0)}',
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.primary,
-                    ),
+                    summary,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.heading,
                   ),
+                  const SizedBox(height: 2),
+                  Text('$fee consultation fee', style: AppText.caption),
                 ],
               ),
             ),
-
-            const SizedBox(height: 24),
-
-            SizedBox(
-              height: 54,
-              child: ElevatedButton(
-                onPressed: _isSubmitting ? null : _bookAppointment,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                child: _isSubmitting
-                    ? const SizedBox(
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.5,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Text(
-                        'Confirm Appointment',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                        ),
+            const SizedBox(width: 16),
+            FilledButton(
+              onPressed: _isSubmitting ? null : _bookAppointment,
+              child: _isSubmitting
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.5,
+                        color: Colors.white,
                       ),
-              ),
+                    )
+                  : const Text('Confirm booking'),
             ),
-
-            const SizedBox(height: 20),
           ],
         ),
       ),
@@ -454,7 +341,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
       _showMessage(e.message);
     } catch (_) {
       if (!mounted) return;
-      _showMessage('Something went wrong. Please try again.');
+      _showMessage('Something went wrong. Try again.');
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
@@ -464,16 +351,5 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text(message)));
-  }
-
-  Widget _sectionTitle(String title) {
-    return Text(
-      title,
-      style: const TextStyle(
-        fontSize: 18,
-        fontWeight: FontWeight.bold,
-        color: AppColors.textPrimary,
-      ),
-    );
   }
 }

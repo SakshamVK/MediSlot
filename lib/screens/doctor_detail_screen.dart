@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/theme/app_colors.dart';
-import '../../providers/doctor_provider.dart';
-import '../../widgets/doctor_image.dart';
+import '../core/theme/app_colors.dart';
+import '../core/theme/app_text.dart';
+import '../providers/doctor_provider.dart';
+import '../widgets/action_bar.dart';
+import '../widgets/doctor_avatar.dart';
+import '../widgets/empty_notice.dart';
 
 class DoctorDetailScreen extends ConsumerWidget {
   final String doctorId;
@@ -17,220 +20,121 @@ class DoctorDetailScreen extends ConsumerWidget {
 
     if (doctor == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Doctor Profile')),
-        body: const Center(child: Text('Doctor not found')),
+        appBar: AppBar(),
+        body: EmptyNotice(
+          title: 'Doctor not found',
+          message: 'This profile is no longer available.',
+          actionLabel: 'Back to doctors',
+          onAction: () => context.go('/'),
+        ),
       );
     }
 
     return Scaffold(
-      body: CustomScrollView(
-        slivers: [
-          SliverAppBar(
-            pinned: true,
-            backgroundColor: AppColors.background,
-            title: const Text('Doctor Profile'),
-          ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(24),
-                      child: DoctorImage(
-                        url: doctor.imageUrl,
-                        width: 150,
-                        height: 160,
-                        iconSize: 70,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-
-                  Center(
-                    child: Text(
-                      doctor.name,
-                      style: const TextStyle(
-                        fontSize: 23,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-
-                  Center(
-                    child: Text(
-                      doctor.qualification,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: AppColors.textSecondary,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      _stat(
-                        Icons.star_rounded,
-                        '${doctor.rating}',
-                        '${doctor.reviewCount} Reviews',
-                      ),
-                      const SizedBox(width: 28),
-                      _stat(
-                        Icons.work_outline_rounded,
-                        '${doctor.experience} Years',
-                        'Experience',
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 28),
-
-                  _sectionTitle('About Doctor'),
-                  const SizedBox(height: 8),
-                  Text(
-                    doctor.bio,
-                    style: const TextStyle(
-                      color: AppColors.textSecondary,
-                      height: 1.6,
-                      fontSize: 14,
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-
-                  _sectionTitle('Specialty'),
-                  const SizedBox(height: 10),
-                  _infoCard(
-                    Icons.medical_services_outlined,
-                    doctor.specialty,
-                    doctor.qualification,
-                  ),
-                  const SizedBox(height: 20),
-
-                  _sectionTitle('Clinic Information'),
-                  const SizedBox(height: 10),
-                  _infoCard(
-                    Icons.local_hospital_outlined,
-                    doctor.clinicName,
-                    doctor.address,
-                  ),
-                  const SizedBox(height: 20),
-
-                  _sectionTitle('Consultation Fee'),
-                  const SizedBox(height: 10),
-                  Text(
-                    '₹${doctor.consultationFee.toStringAsFixed(0)}',
-                    style: const TextStyle(
-                      color: AppColors.primary,
-                      fontSize: 25,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 100),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-      bottomNavigationBar: SafeArea(
-        minimum: const EdgeInsets.all(16),
-        child: SizedBox(
-          height: 54,
-          child: ElevatedButton(
-            onPressed: () {
-              context.push('/booking/${doctor.id}');
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-            ),
-            child: const Text(
-              'Book Appointment',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _sectionTitle(String title) {
-    return Text(
-      title,
-      style: const TextStyle(
-        fontSize: 17,
-        fontWeight: FontWeight.bold,
-        color: AppColors.textPrimary,
-      ),
-    );
-  }
-
-  Widget _stat(IconData icon, String value, String label) {
-    return Column(
-      children: [
-        Row(
+      appBar: AppBar(),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, size: 18, color: AppColors.primary),
-            const SizedBox(width: 5),
+            DoctorAvatar(name: doctor.name, size: 64),
+            const SizedBox(height: 18),
+            Text(doctor.name, style: AppText.display),
+            const SizedBox(height: 6),
             Text(
-              value,
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+              doctor.specialty,
+              style: AppText.label.copyWith(
+                fontSize: 15,
+                color: AppColors.primary,
+              ),
             ),
+            const SizedBox(height: 2),
+            Text(doctor.qualification, style: AppText.bodySoft),
+            const SizedBox(height: 24),
+            Container(
+              decoration: const BoxDecoration(
+                border: Border.symmetric(
+                  horizontal: BorderSide(color: AppColors.border),
+                ),
+              ),
+              child: IntrinsicHeight(
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _fact(
+                        Text(
+                          '${doctor.experience} years',
+                          style: AppText.title,
+                        ),
+                        'experience',
+                        first: true,
+                      ),
+                    ),
+                    const VerticalDivider(),
+                    Expanded(
+                      child: _fact(
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.star_rounded,
+                              size: 20,
+                              color: AppColors.rating,
+                            ),
+                            const SizedBox(width: 3),
+                            Text('${doctor.rating}', style: AppText.title),
+                          ],
+                        ),
+                        '${doctor.reviewCount} reviews',
+                      ),
+                    ),
+                    const VerticalDivider(),
+                    Expanded(
+                      child: _fact(
+                        Text(
+                          '₹${doctor.consultationFee.toStringAsFixed(0)}',
+                          style: AppText.title,
+                        ),
+                        'consultation',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 28),
+            Text('About', style: AppText.heading),
+            const SizedBox(height: 8),
+            Text(doctor.bio, style: AppText.body.copyWith(height: 1.6)),
+            const SizedBox(height: 28),
+            Text('Clinic', style: AppText.heading),
+            const SizedBox(height: 8),
+            Text(
+              doctor.clinicName,
+              style: AppText.body.copyWith(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 2),
+            Text(doctor.address, style: AppText.bodySoft),
           ],
         ),
-        const SizedBox(height: 4),
-        Text(
-          label,
-          style: const TextStyle(color: AppColors.textSecondary, fontSize: 11),
+      ),
+      bottomNavigationBar: ActionBar(
+        child: SizedBox(
+          width: double.infinity,
+          child: FilledButton(
+            onPressed: () => context.push('/booking/${doctor.id}'),
+            child: const Text('Book appointment'),
+          ),
         ),
-      ],
+      ),
     );
   }
 
-  Widget _infoCard(IconData icon, String title, String subtitle) {
-    return Container(
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: AppColors.primary, size: 25),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  subtitle,
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+  Widget _fact(Widget value, String label, {bool first = false}) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(first ? 0 : 16, 16, 8, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [value, const SizedBox(height: 4), Text(label, style: AppText.caption)],
       ),
     );
   }

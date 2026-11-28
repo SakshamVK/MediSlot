@@ -4,14 +4,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
-import '../../core/errors/booking_exception.dart';
-import '../../core/theme/app_colors.dart';
-import '../../core/utils/slot_time.dart';
-import '../../data/mock_slots.dart';
-import '../../models/appointment.dart';
-import '../../providers/appointment_provider.dart';
-import '../../providers/doctor_provider.dart';
-import '../../widgets/appointment_card.dart';
+import '../core/errors/booking_exception.dart';
+import '../core/theme/app_colors.dart';
+import '../core/theme/app_text.dart';
+import '../core/utils/slot_time.dart';
+import '../data/mock_slots.dart';
+import '../models/appointment.dart';
+import '../providers/appointment_provider.dart';
+import '../providers/doctor_provider.dart';
+import '../widgets/app_nav_bar.dart';
+import '../widgets/appointment_tile.dart';
+import '../widgets/date_strip.dart';
+import '../widgets/empty_notice.dart';
+import '../widgets/slot_picker.dart';
 
 class AppointmentsScreen extends ConsumerStatefulWidget {
   const AppointmentsScreen({super.key});
@@ -42,15 +47,9 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen>
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'My Appointments',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
+        title: const Text('Appointments'),
         bottom: TabBar(
           controller: _tabController,
-          labelColor: AppColors.primary,
-          unselectedLabelColor: AppColors.textSecondary,
-          indicatorColor: AppColors.primary,
           tabs: const [
             Tab(text: 'Upcoming'),
             Tab(text: 'Past'),
@@ -65,21 +64,14 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen>
           }
 
           if (snapshot.hasError) {
-            return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text('Unable to load appointments.'),
-                  const SizedBox(height: 12),
-                  OutlinedButton(
-                    onPressed: () {
-                      ref.invalidate(appointmentProvider);
-                      setState(() {});
-                    },
-                    child: const Text('Try again'),
-                  ),
-                ],
-              ),
+            return EmptyNotice(
+              title: 'Couldn\'t load appointments',
+              message: 'Check your connection and try again.',
+              actionLabel: 'Try again',
+              onAction: () {
+                ref.invalidate(appointmentProvider);
+                setState(() {});
+              },
             );
           }
 
@@ -92,26 +84,7 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen>
           );
         },
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: 1,
-        onDestinationSelected: (index) {
-          if (index == 0) {
-            context.go('/');
-          }
-        },
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded),
-            label: 'Home',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.calendar_month_outlined),
-            selectedIcon: Icon(Icons.calendar_month_rounded),
-            label: 'Appointments',
-          ),
-        ],
-      ),
+      bottomNavigationBar: const AppNavBar(selectedIndex: 1),
     );
   }
 
@@ -136,17 +109,28 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen>
         );
 
     if (filtered.isEmpty) {
-      return _emptyState(upcoming);
+      return upcoming
+          ? EmptyNotice(
+              title: 'No upcoming appointments',
+              message: 'Booked appointments show up here.',
+              actionLabel: 'Find a doctor',
+              filledAction: true,
+              onAction: () => context.go('/'),
+            )
+          : const EmptyNotice(
+              title: 'No past appointments',
+              message: 'Completed and cancelled appointments show up here.',
+            );
     }
 
     return ListView.separated(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.only(bottom: 24),
       itemCount: filtered.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 14),
+      separatorBuilder: (_, __) => const Divider(),
       itemBuilder: (context, index) {
         final appointment = filtered[index];
 
-        return AppointmentCard(
+        return AppointmentTile(
           appointment: appointment,
           doctor: doctorsById[appointment.doctorId]!,
           onCancel: upcoming ? () => _cancelAppointment(appointment) : null,
@@ -158,65 +142,26 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen>
     );
   }
 
-  Widget _emptyState(bool upcoming) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(30),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              upcoming ? Icons.calendar_today_outlined : Icons.history_rounded,
-              size: 60,
-              color: AppColors.textSecondary.withValues(alpha: 0.5),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              upcoming ? 'No Upcoming Appointments' : 'No Past Appointments',
-              style: const TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.bold,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Your appointments will appear here.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.textSecondary),
-            ),
-            if (upcoming) ...[
-              const SizedBox(height: 20),
-              ElevatedButton(
-                onPressed: () => context.go('/'),
-                child: const Text('Find a Doctor'),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
   Future<void> _cancelAppointment(Appointment appointment) async {
+    final doctor = ref.read(doctorByIdProvider(appointment.doctorId));
+    final when =
+        '${DateFormat('EEE d MMM').format(appointment.date)}, '
+        '${appointment.timeSlot}';
+
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Cancel Appointment?'),
-        content: const Text(
-          'Are you sure you want to cancel this appointment?',
-        ),
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Cancel this appointment?'),
+        content: Text(doctor == null ? when : '${doctor.name}, $when.'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Keep it'),
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Keep appointment'),
           ),
           TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text(
-              'Yes, cancel',
-              style: TextStyle(color: AppColors.error),
-            ),
+            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Cancel appointment'),
           ),
         ],
       ),
@@ -231,20 +176,19 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen>
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Appointment cancelled successfully')),
-      );
+      _showMessage('Appointment cancelled');
     } on BookingException catch (e) {
       if (!mounted) return;
-      _showError(e.message);
+      _showMessage(e.message);
     } catch (_) {
       if (!mounted) return;
-      _showError('Could not cancel the appointment. Please try again.');
+      _showMessage('Couldn\'t cancel the appointment. Try again.');
     }
   }
 
   Future<void> _rescheduleAppointment(Appointment appointment) async {
     final notifier = ref.read(appointmentProvider.notifier);
+    final doctor = ref.read(doctorByIdProvider(appointment.doctorId));
 
     final today = DateTime.now();
     final dates = List.generate(
@@ -261,14 +205,14 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen>
       orElse: () => dates.first,
     );
     String? selectedSlot;
+    String? errorText;
 
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      showDragHandle: true,
       builder: (sheetContext) {
         return StatefulBuilder(
-          builder: (context, setSheetState) {
+          builder: (innerContext, setSheetState) {
             final bookedSlots = notifier.getBookedSlots(
               appointment.doctorId,
               selectedDate,
@@ -279,149 +223,100 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen>
               bookedSlots.remove(appointment.timeSlot);
             }
 
-            final availableSlots = mockSlots
-                .where(
-                  (slot) =>
-                      !bookedSlots.contains(slot) &&
-                      !isSlotInPast(selectedDate, slot),
-                )
-                .toList();
+            bool isUnavailable(String slot) =>
+                bookedSlots.contains(slot) || isSlotInPast(selectedDate, slot);
+
+            final hasAvailableSlot = mockSlots.any(
+              (slot) => !isUnavailable(slot),
+            );
 
             return SafeArea(
               child: Padding(
                 padding: EdgeInsets.fromLTRB(
                   20,
-                  12,
+                  4,
                   20,
-                  MediaQuery.of(context).viewInsets.bottom + 20,
+                  MediaQuery.viewInsetsOf(innerContext).bottom + 20,
                 ),
                 child: SingleChildScrollView(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Reschedule Appointment',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                        ),
+                      Text('Reschedule', style: AppText.title),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${doctor?.name ?? 'Your appointment'} is booked for '
+                        '${DateFormat('EEE d MMM').format(appointment.date)}, '
+                        '${appointment.timeSlot}.',
+                        style: AppText.bodySoft,
                       ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'Choose a new date and time.',
-                        style: TextStyle(color: AppColors.textSecondary),
-                      ),
-                      const SizedBox(height: 20),
-
-                      const Text(
-                        'Select Date',
-                        style: TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      const SizedBox(height: 12),
-
-                      SizedBox(
-                        height: 70,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: dates.length,
-                          separatorBuilder: (_, __) => const SizedBox(width: 9),
-                          itemBuilder: (context, index) {
-                            final date = dates[index];
-                            final selected = DateUtils.isSameDay(
-                              date,
-                              selectedDate,
-                            );
-
-                            return GestureDetector(
-                              onTap: () {
-                                setSheetState(() {
-                                  selectedDate = date;
-                                  selectedSlot = null;
-                                });
-                              },
-                              child: Container(
-                                width: 56,
-                                decoration: BoxDecoration(
-                                  color: selected
-                                      ? AppColors.primary
-                                      : AppColors.surface,
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(
-                                    color: selected
-                                        ? AppColors.primary
-                                        : AppColors.border,
-                                  ),
-                                ),
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Text(
-                                      DateFormat('EEE').format(date),
-                                      style: TextStyle(
-                                        color: selected
-                                            ? Colors.white70
-                                            : AppColors.textSecondary,
-                                        fontSize: 11,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 5),
-                                    Text(
-                                      '${date.day}',
-                                      style: TextStyle(
-                                        color: selected
-                                            ? Colors.white
-                                            : AppColors.textPrimary,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-
                       const SizedBox(height: 22),
-                      const Text(
-                        'Available Slots',
-                        style: TextStyle(fontWeight: FontWeight.w600),
+
+                      Row(
+                        children: [
+                          Text('Date', style: AppText.heading),
+                          const Spacer(),
+                          Text(
+                            DateFormat('MMMM yyyy').format(selectedDate),
+                            style: AppText.caption,
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 12),
-
-                      Wrap(
-                        spacing: 9,
-                        runSpacing: 9,
-                        children: availableSlots.map((slot) {
-                          final selected = selectedSlot == slot;
-
-                          return ChoiceChip(
-                            label: Text(slot),
-                            selected: selected,
-                            selectedColor: AppColors.primaryLight,
-                            onSelected: (_) {
-                              HapticFeedback.selectionClick();
-                              setSheetState(() {
-                                selectedSlot = slot;
-                              });
-                            },
-                          );
-                        }).toList(),
+                      DateStrip(
+                        dates: dates,
+                        selected: selectedDate,
+                        onSelected: (date) {
+                          setSheetState(() {
+                            selectedDate = date;
+                            selectedSlot = null;
+                            errorText = null;
+                          });
+                        },
                       ),
 
-                      if (availableSlots.isEmpty)
-                        const Padding(
-                          padding: EdgeInsets.only(top: 12),
-                          child: Text('No slots available on this date.'),
+                      const SizedBox(height: 24),
+                      Text('Time', style: AppText.heading),
+                      const SizedBox(height: 12),
+                      SlotPicker(
+                        slots: mockSlots,
+                        selected: selectedSlot,
+                        isUnavailable: isUnavailable,
+                        onSelected: (slot) {
+                          HapticFeedback.selectionClick();
+                          setSheetState(() {
+                            selectedSlot = slot;
+                            errorText = null;
+                          });
+                        },
+                      ),
+
+                      if (!hasAvailableSlot)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: Text(
+                            'No times left on this date. Pick another day.',
+                            style: AppText.bodySoft,
+                          ),
+                        ),
+
+                      if (errorText != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: Text(
+                            errorText!,
+                            style: AppText.caption.copyWith(
+                              color: AppColors.error,
+                            ),
+                          ),
                         ),
 
                       const SizedBox(height: 24),
 
                       SizedBox(
                         width: double.infinity,
-                        height: 50,
-                        child: ElevatedButton(
+                        child: FilledButton(
                           onPressed: selectedSlot == null
                               ? null
                               : () async {
@@ -432,41 +327,23 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen>
                                       selectedSlot!,
                                     );
 
-                                    if (!context.mounted) return;
+                                    if (!sheetContext.mounted) return;
+                                    Navigator.pop(sheetContext);
 
-                                    Navigator.pop(context);
-
-                                    ScaffoldMessenger.of(this.context)
-                                        .showSnackBar(
-                                          const SnackBar(
-                                            content: Text(
-                                              'Appointment rescheduled successfully',
-                                            ),
-                                          ),
-                                        );
+                                    if (!mounted) return;
+                                    _showMessage('Appointment rescheduled');
                                   } on BookingException catch (e) {
-                                    if (!context.mounted) return;
-
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(content: Text(e.message)),
-                                    );
+                                    if (!sheetContext.mounted) return;
+                                    setSheetState(() => errorText = e.message);
                                   } catch (_) {
-                                    if (!context.mounted) return;
-
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text(
-                                          'Could not reschedule. Please try again.',
-                                        ),
-                                      ),
+                                    if (!sheetContext.mounted) return;
+                                    setSheetState(
+                                      () => errorText =
+                                          'Couldn\'t reschedule. Try again.',
                                     );
                                   }
                                 },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary,
-                            foregroundColor: Colors.white,
-                          ),
-                          child: const Text('Confirm New Slot'),
+                          child: const Text('Confirm new time'),
                         ),
                       ),
                     ],
@@ -480,7 +357,7 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen>
     );
   }
 
-  void _showError(String message) {
+  void _showMessage(String message) {
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
   }
