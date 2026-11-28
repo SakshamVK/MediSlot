@@ -106,7 +106,7 @@ class HomeScreen extends ConsumerWidget {
         selectedIndex: 0,
         onDestinationSelected: (index) {
           if (index == 1) {
-            context.push('/appointments');
+            context.go('/appointments');
           }
         },
         destinations: const [

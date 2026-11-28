@@ -1,38 +1,73 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:uuid/uuid.dart';
 
 import '../models/appointment.dart';
+import '../services/storage_service.dart';
+
+final storageServiceProvider = Provider<StorageService>((ref) {
+  return StorageService();
+});
 
 final appointmentProvider =
     StateNotifierProvider<AppointmentNotifier, List<Appointment>>(
-      (ref) => AppointmentNotifier(),
+      (ref) => AppointmentNotifier(ref.read(storageServiceProvider)),
     );
 
 class AppointmentNotifier extends StateNotifier<List<Appointment>> {
-  AppointmentNotifier() : super([]);
-
+  final StorageService _storage;
   final _uuid = const Uuid();
 
-  String bookAppointment({
+  late final Future<void> initialized;
+
+  AppointmentNotifier(this._storage) : super([]) {
+    initialized = _loadAppointments();
+  }
+
+  Future<void> _loadAppointments() async {
+    state = await _storage.loadAppointments();
+  }
+
+  Future<void> _save() async {
+    await _storage.saveAppointments(state);
+  }
+
+  bool _isSameDay(DateTime a, DateTime b) {
+    return a.year == b.year && a.month == b.month && a.day == b.day;
+  }
+
+  bool _hasConflict({
+    required String doctorId,
+    required DateTime date,
+    required String timeSlot,
+    String? excludeId,
+  }) {
+    return state.any((appointment) {
+      return appointment.id != excludeId &&
+          appointment.status == AppointmentStatus.upcoming &&
+          appointment.doctorId == doctorId &&
+          _isSameDay(appointment.date, date) &&
+          appointment.timeSlot == timeSlot;
+    });
+  }
+
+  Future<String> bookAppointment({
     required String doctorId,
     required DateTime date,
     required String timeSlot,
     required String patientName,
     required String phone,
     required String reason,
-  }) {
+  }) async {
+    await initialized;
+
     final normalizedDate = DateTime(date.year, date.month, date.day);
 
-    final alreadyBooked = state.any((appointment) {
-      return appointment.status == AppointmentStatus.upcoming &&
-          appointment.doctorId == doctorId &&
-          appointment.date.year == normalizedDate.year &&
-          appointment.date.month == normalizedDate.month &&
-          appointment.date.day == normalizedDate.day &&
-          appointment.timeSlot == timeSlot;
-    });
-
-    if (alreadyBooked) {
+    if (_hasConflict(
+      doctorId: doctorId,
+      date: normalizedDate,
+      timeSlot: timeSlot,
+    )) {
       throw Exception('This appointment slot is already booked.');
     }
 
@@ -48,6 +83,7 @@ class AppointmentNotifier extends StateNotifier<List<Appointment>> {
     );
 
     state = [...state, appointment];
+    await _save();
 
     return appointment.id;
   }
@@ -57,47 +93,63 @@ class AppointmentNotifier extends StateNotifier<List<Appointment>> {
         .where((appointment) {
           return appointment.status == AppointmentStatus.upcoming &&
               appointment.doctorId == doctorId &&
-              appointment.date.year == date.year &&
-              appointment.date.month == date.month &&
-              appointment.date.day == date.day;
+              _isSameDay(appointment.date, date);
         })
         .map((appointment) => appointment.timeSlot)
         .toList();
   }
 
-  void cancelAppointment(String id) {
+  Future<void> cancelAppointment(String id) async {
+    await initialized;
+
     state = state.map((appointment) {
       if (appointment.id == id) {
         return appointment.copyWith(status: AppointmentStatus.cancelled);
       }
       return appointment;
     }).toList();
+
+    await _save();
   }
 
-  void rescheduleAppointment(String id, DateTime date, String timeSlot) {
-    final current = state.firstWhere((a) => a.id == id);
+  Future<void> rescheduleAppointment(
+    String id,
+    DateTime date,
+    String timeSlot,
+  ) async {
+    await initialized;
+
+    final index = state.indexWhere((a) => a.id == id);
+
+    if (index == -1) {
+      throw Exception('Appointment not found.');
+    }
+
+    final current = state[index];
+
+    if (current.status != AppointmentStatus.upcoming) {
+      throw Exception('Only upcoming appointments can be rescheduled.');
+    }
 
     final normalizedDate = DateTime(date.year, date.month, date.day);
 
-    final conflict = state.any((a) {
-      return a.id != id &&
-          a.status == AppointmentStatus.upcoming &&
-          a.doctorId == current.doctorId &&
-          a.date.year == normalizedDate.year &&
-          a.date.month == normalizedDate.month &&
-          a.date.day == normalizedDate.day &&
-          a.timeSlot == timeSlot;
-    });
-
-    if (conflict) {
+    if (_hasConflict(
+      doctorId: current.doctorId,
+      date: normalizedDate,
+      timeSlot: timeSlot,
+      excludeId: id,
+    )) {
       throw Exception('This appointment slot is already booked.');
     }
 
-    state = state.map((appointment) {
-      if (appointment.id == id) {
-        return appointment.copyWith(date: normalizedDate, timeSlot: timeSlot);
-      }
-      return appointment;
-    }).toList();
+    state = [
+      for (final appointment in state)
+        if (appointment.id == id)
+          appointment.copyWith(date: normalizedDate, timeSlot: timeSlot)
+        else
+          appointment,
+    ];
+
+    await _save();
   }
 }

@@ -345,7 +345,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
     );
   }
 
-  void _bookAppointment() {
+  Future<void> _bookAppointment() async {
     if (!_formKey.currentState!.validate()) return;
 
     if (_selectedSlot == null) {
@@ -356,7 +356,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
     }
 
     try {
-      final appointmentId = ref
+      final appointmentId = await ref
           .read(appointmentProvider.notifier)
           .bookAppointment(
             doctorId: widget.doctorId,
@@ -367,10 +367,14 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
             reason: _reasonController.text.trim(),
           );
 
+      if (!mounted) return;
+
       HapticFeedback.mediumImpact();
 
       context.push('/confirmation/$appointmentId');
     } catch (e) {
+      if (!mounted) return;
+
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(e.toString())));

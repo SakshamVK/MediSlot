@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,18 +8,13 @@ import '../../providers/doctor_provider.dart';
 class DoctorDetailScreen extends ConsumerWidget {
   final String doctorId;
 
-  const DoctorDetailScreen({
-    super.key,
-    required this.doctorId,
-  });
+  const DoctorDetailScreen({super.key, required this.doctorId});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final doctors = ref.watch(doctorListProvider);
 
-    final doctor = doctors.firstWhere(
-      (d) => d.id == doctorId,
-    );
+    final doctor = doctors.firstWhere((d) => d.id == doctorId);
 
     return Scaffold(
       body: CustomScrollView(
@@ -165,10 +159,7 @@ class DoctorDetailScreen extends ConsumerWidget {
             ),
             child: const Text(
               'Book Appointment',
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.bold,
-              ),
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
             ),
           ),
         ),
@@ -196,20 +187,14 @@ class DoctorDetailScreen extends ConsumerWidget {
             const SizedBox(width: 5),
             Text(
               value,
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 15,
-              ),
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
             ),
           ],
         ),
         const SizedBox(height: 4),
         Text(
           label,
-          style: const TextStyle(
-            color: AppColors.textSecondary,
-            fontSize: 11,
-          ),
+          style: const TextStyle(color: AppColors.textSecondary, fontSize: 11),
         ),
       ],
     );
