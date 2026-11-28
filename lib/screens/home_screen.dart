@@ -142,6 +142,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     return DoctorCard(
                       doctor: doctor,
                       onTap: () {
+                        FocusScope.of(context).unfocus();
                         context.push('/doctor/${doctor.id}');
                       },
                     );
@@ -155,6 +156,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         selectedIndex: 0,
         onDestinationSelected: (index) {
           if (index == 1) {
+            FocusScope.of(context).unfocus();
             context.go('/appointments');
           }
         },
@@ -362,6 +364,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget _buildFeaturedDoctor(BuildContext context, Doctor doctor) {
     return InkWell(
       onTap: () {
+        FocusScope.of(context).unfocus();
         context.push('/doctor/${doctor.id}');
       },
       borderRadius: BorderRadius.circular(20),

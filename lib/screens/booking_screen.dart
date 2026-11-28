@@ -102,7 +102,6 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
       appBar: AppBar(title: const Text('Book Appointment')),
       body: Form(
         key: _formKey,
-        autovalidateMode: AutovalidateMode.onUserInteraction,
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
@@ -276,6 +275,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
 
             TextFormField(
               controller: _nameController,
+              autovalidateMode: AutovalidateMode.onUserInteraction,
               textCapitalization: TextCapitalization.words,
               textInputAction: TextInputAction.next,
               maxLength: 60,
@@ -300,6 +300,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
 
             TextFormField(
               controller: _phoneController,
+              autovalidateMode: AutovalidateMode.onUserInteraction,
               keyboardType: TextInputType.phone,
               textInputAction: TextInputAction.next,
               maxLength: 10,
@@ -321,6 +322,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
 
             TextFormField(
               controller: _reasonController,
+              autovalidateMode: AutovalidateMode.onUserInteraction,
               maxLines: 3,
               maxLength: 200,
               textCapitalization: TextCapitalization.sentences,
@@ -459,8 +461,9 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
   }
 
   void _showMessage(String message) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   Widget _sectionTitle(String title) {
