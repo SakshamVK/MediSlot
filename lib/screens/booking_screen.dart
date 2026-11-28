@@ -63,7 +63,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
     final doctor = doctors.firstWhere((d) => d.id == widget.doctorId);
 
     // Watching this state makes slot availability reactive.
-    final appointments = ref.watch(appointmentProvider);
+    ref.watch(appointmentProvider);
 
     final bookedSlots = ref
         .read(appointmentProvider.notifier)

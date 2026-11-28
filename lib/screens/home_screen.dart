@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+// import 'package:medislot/services/notification_service.dart';
 
 import '../core/theme/app_colors.dart';
 import '../providers/doctor_provider.dart';
@@ -53,6 +55,18 @@ class HomeScreen extends ConsumerWidget {
               ),
             ),
 
+            // SliverPadding(
+            //   padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
+            //   sliver: SliverToBoxAdapter(
+            //     child: FloatingActionButton(
+            //       onPressed: () async {
+            //         await NotificationService.instance.requestPermission();
+            //         await NotificationService.instance
+            //             .scheduleTestNotification();
+            //       },
+            //     ),
+            //   ),
+            // ),
             SliverPadding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               sliver: SliverToBoxAdapter(
@@ -237,6 +251,7 @@ class HomeScreen extends ConsumerWidget {
                 icon: item['icon'] as IconData,
                 isSelected: selectedSpecialty == name,
                 onTap: () {
+                  HapticFeedback.selectionClick();
                   ref.read(selectedSpecialtyProvider.notifier).state = name;
                 },
               );

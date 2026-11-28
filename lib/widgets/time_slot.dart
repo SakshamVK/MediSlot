@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../core/theme/app_colors.dart';
 
@@ -31,7 +32,12 @@ class TimeSlot extends StatelessWidget {
         : AppColors.textPrimary;
 
     return InkWell(
-      onTap: isBooked ? null : onTap,
+      onTap: isBooked
+          ? null
+          : () {
+              HapticFeedback.selectionClick();
+              onTap;
+            },
       borderRadius: BorderRadius.circular(12),
       child: Container(
         alignment: Alignment.center,
