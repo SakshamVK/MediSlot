@@ -5,9 +5,35 @@ date and time, and manage your bookings, with a reminder notification two
 hours before each appointment. Everything works offline; bookings are stored
 on the device.
 
-| Home | Doctor profile | Booking | Confirmation | My appointments |
-| :--: | :--: | :--: | :--: | :--: |
-| ![Home](docs/screenshots/home.jpeg) | ![Doctor profile](docs/screenshots/doctor.jpeg) | ![Booking](docs/screenshots/booking.jpeg) | ![Confirmation](docs/screenshots/confirmation.jpeg) | ![My appointments](docs/screenshots/appointments.jpeg) |
+
+## Screenshots
+
+<table>
+  <tr>
+    <th>Home</th>
+    <th>Doctor Profile</th>
+    <th>Booking</th>
+    <th>Confirmation</th>
+    <th>My Appointments</th>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="docs/screenshots/home.jpeg" width="140" alt="Home Screen" />
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/doctor.jpeg" width="140" alt="Doctor Profile" />
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/booking.jpeg" width="140" alt="Booking Screen" />
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/confirmation.jpeg" width="140" alt="Confirmation Screen" />
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/appointments.jpeg" width="140" alt="My Appointments Screen" />
+    </td>
+  </tr>
+</table>
 
 ## Features
 
