@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'app_colors.dart';
 import 'app_text.dart';
@@ -38,12 +37,14 @@ class AppTheme {
       );
     }
 
-    final baseText = GoogleFonts.ibmPlexSansTextTheme(
-      ThemeData(brightness: Brightness.light).textTheme,
-    ).apply(
-      bodyColor: AppColors.textPrimary,
-      displayColor: AppColors.textPrimary,
-    );
+    final baseText =
+        ThemeData(
+          fontFamily: 'IBMPlexSans',
+          brightness: Brightness.light,
+        ).textTheme.apply(
+          bodyColor: AppColors.textPrimary,
+          displayColor: AppColors.textPrimary,
+        );
 
     return ThemeData(
       useMaterial3: true,

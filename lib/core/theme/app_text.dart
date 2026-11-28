@@ -1,12 +1,9 @@
 import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'app_colors.dart';
 
-/// Type scale. Serif (IBM Plex Serif) is for names, titles and figures,
-/// sans (IBM Plex Sans) is for everything the user reads or taps.
 class AppText {
   AppText._();
 
@@ -17,7 +14,8 @@ class AppText {
     double? spacing,
     Color color = AppColors.textPrimary,
   }) {
-    return GoogleFonts.ibmPlexSerif(
+    return TextStyle(
+      fontFamily: 'IBMPlexSerif',
       fontSize: size,
       fontWeight: weight,
       height: height,
@@ -33,7 +31,8 @@ class AppText {
     double? spacing,
     Color color = AppColors.textPrimary,
   }) {
-    return GoogleFonts.ibmPlexSans(
+    return TextStyle(
+      fontFamily: 'IBMPlexSans',
       fontSize: size,
       fontWeight: weight,
       height: height,
@@ -72,12 +71,8 @@ class AppText {
   /// Short UI labels and meta lines that need a little weight.
   static TextStyle get label => _sans(13.5, FontWeight.w500, height: 1.3);
 
-  static TextStyle get caption => _sans(
-    12.5,
-    FontWeight.w400,
-    height: 1.4,
-    color: AppColors.textSecondary,
-  );
+  static TextStyle get caption =>
+      _sans(12.5, FontWeight.w400, height: 1.4, color: AppColors.textSecondary);
 
   static TextStyle get button => _sans(15, FontWeight.w600);
 }
