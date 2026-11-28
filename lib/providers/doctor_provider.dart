@@ -8,6 +8,17 @@ final doctorListProvider = Provider<List<Doctor>>((ref) {
   return mockDoctors;
 });
 
+/// Looks up a doctor by id; null if the id is unknown.
+final doctorByIdProvider = Provider.family<Doctor?, String>((ref, id) {
+  final doctors = ref.watch(doctorListProvider);
+
+  for (final doctor in doctors) {
+    if (doctor.id == id) return doctor;
+  }
+
+  return null;
+});
+
 final selectedSpecialtyProvider = StateProvider<String>((ref) {
   return 'All';
 });

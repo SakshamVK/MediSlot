@@ -3,11 +3,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/errors/booking_exception.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/slot_time.dart';
 import '../../data/mock_slots.dart';
-import '../../models/appointment.dart';
 import '../../providers/appointment_provider.dart';
 import '../../providers/doctor_provider.dart';
+import '../../widgets/doctor_image.dart';
 import '../../widgets/time_slot.dart';
 
 class BookingScreen extends ConsumerStatefulWidget {
@@ -20,6 +22,16 @@ class BookingScreen extends ConsumerStatefulWidget {
 }
 
 class _BookingScreenState extends ConsumerState<BookingScreen> {
+  static const List<String> _weekdays = [
+    'Mon',
+    'Tue',
+    'Wed',
+    'Thu',
+    'Fri',
+    'Sat',
+    'Sun',
+  ];
+
   final _formKey = GlobalKey<FormState>();
 
   final _nameController = TextEditingController();
@@ -27,9 +39,11 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
   final _reasonController = TextEditingController();
 
   late final List<DateTime> _dates;
+  late DateTime _selectedDate;
 
-  DateTime? _selectedDate;
   String? _selectedSlot;
+  bool _showSlotError = false;
+  bool _isSubmitting = false;
 
   @override
   void initState() {
@@ -46,7 +60,11 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
       ).add(Duration(days: index)),
     );
 
-    _selectedDate = _dates.first;
+    // Start on the first day that still has a bookable time.
+    _selectedDate = _dates.firstWhere(
+      (date) => mockSlots.any((slot) => !isSlotInPast(date, slot)),
+      orElse: () => _dates.first,
+    );
   }
 
   @override
@@ -59,20 +77,32 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final doctors = ref.watch(doctorListProvider);
-    final doctor = doctors.firstWhere((d) => d.id == widget.doctorId);
+    final doctor = ref.watch(doctorByIdProvider(widget.doctorId));
+
+    if (doctor == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Book Appointment')),
+        body: const Center(child: Text('Doctor not found')),
+      );
+    }
 
     // Watching this state makes slot availability reactive.
     ref.watch(appointmentProvider);
 
     final bookedSlots = ref
         .read(appointmentProvider.notifier)
-        .getBookedSlots(widget.doctorId, _selectedDate!);
+        .getBookedSlots(widget.doctorId, _selectedDate);
+
+    bool isUnavailable(String slot) =>
+        bookedSlots.contains(slot) || isSlotInPast(_selectedDate, slot);
+
+    final hasAvailableSlot = mockSlots.any((slot) => !isUnavailable(slot));
 
     return Scaffold(
       appBar: AppBar(title: const Text('Book Appointment')),
       body: Form(
         key: _formKey,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
@@ -88,12 +118,13 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
               ),
               child: Row(
                 children: [
-                  CircleAvatar(
-                    radius: 27,
-                    backgroundColor: AppColors.primaryLight,
-                    backgroundImage: NetworkImage(doctor.imageUrl),
-                    onBackgroundImageError: (_, __) {},
-                    child: null,
+                  ClipOval(
+                    child: DoctorImage(
+                      url: doctor.imageUrl,
+                      width: 54,
+                      height: 54,
+                      iconSize: 26,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -163,15 +194,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Text(
-                            const [
-                              'Mon',
-                              'Tue',
-                              'Wed',
-                              'Thu',
-                              'Fri',
-                              'Sat',
-                              'Sun',
-                            ][date.weekday - 1],
+                            _weekdays[date.weekday - 1],
                             style: TextStyle(
                               fontSize: 11,
                               color: selected
@@ -214,20 +237,38 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
               ),
               itemBuilder: (context, index) {
                 final slot = mockSlots[index];
-                final isBooked = bookedSlots.contains(slot);
 
                 return TimeSlot(
                   time: slot,
                   isSelected: _selectedSlot == slot,
-                  isBooked: isBooked,
+                  isUnavailable: isUnavailable(slot),
                   onTap: () {
                     setState(() {
                       _selectedSlot = slot;
+                      _showSlotError = false;
                     });
                   },
                 );
               },
             ),
+
+            if (!hasAvailableSlot)
+              const Padding(
+                padding: EdgeInsets.only(top: 12),
+                child: Text(
+                  'No slots left on this date. Please pick another day.',
+                  style: TextStyle(color: AppColors.textSecondary),
+                ),
+              ),
+
+            if (_showSlotError)
+              const Padding(
+                padding: EdgeInsets.only(top: 12),
+                child: Text(
+                  'Please select a time slot',
+                  style: TextStyle(color: AppColors.error, fontSize: 12),
+                ),
+              ),
 
             const SizedBox(height: 28),
             _sectionTitle('Patient Information'),
@@ -236,13 +277,20 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
             TextFormField(
               controller: _nameController,
               textCapitalization: TextCapitalization.words,
+              textInputAction: TextInputAction.next,
+              maxLength: 60,
               decoration: const InputDecoration(
                 labelText: 'Patient Name',
                 prefixIcon: Icon(Icons.person_outline),
+                counterText: '',
               ),
               validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'Please enter patient name';
+                final name = value?.trim() ?? '';
+
+                if (name.isEmpty) return 'Please enter patient name';
+                if (name.length < 2) return 'Name is too short';
+                if (RegExp(r'\d').hasMatch(name)) {
+                  return 'Name should not contain numbers';
                 }
                 return null;
               },
@@ -253,7 +301,9 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
             TextFormField(
               controller: _phoneController,
               keyboardType: TextInputType.phone,
+              textInputAction: TextInputAction.next,
               maxLength: 10,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               decoration: const InputDecoration(
                 labelText: 'Mobile Number',
                 prefixIcon: Icon(Icons.phone_outlined),
@@ -272,14 +322,19 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
             TextFormField(
               controller: _reasonController,
               maxLines: 3,
+              maxLength: 200,
+              textCapitalization: TextCapitalization.sentences,
               decoration: const InputDecoration(
                 labelText: 'Reason for Visit',
                 alignLabelWithHint: true,
                 prefixIcon: Icon(Icons.notes_rounded),
               ),
               validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'Please enter reason for visit';
+                final reason = value?.trim() ?? '';
+
+                if (reason.isEmpty) return 'Please enter reason for visit';
+                if (reason.length < 5) {
+                  return 'Please describe the reason in a few words';
                 }
                 return null;
               },
@@ -323,7 +378,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
             SizedBox(
               height: 54,
               child: ElevatedButton(
-                onPressed: _bookAppointment,
+                onPressed: _isSubmitting ? null : _bookAppointment,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
@@ -331,10 +386,22 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
                     borderRadius: BorderRadius.circular(14),
                   ),
                 ),
-                child: const Text(
-                  'Confirm Appointment',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                ),
+                child: _isSubmitting
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Text(
+                        'Confirm Appointment',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
               ),
             ),
 
@@ -346,21 +413,28 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
   }
 
   Future<void> _bookAppointment() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_isSubmitting) return;
 
-    if (_selectedSlot == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select an appointment time')),
-      );
+    final formValid = _formKey.currentState!.validate();
+    final slotMissing = _selectedSlot == null;
+
+    if (slotMissing) {
+      setState(() => _showSlotError = true);
+    }
+
+    if (!formValid || slotMissing) {
+      HapticFeedback.lightImpact();
       return;
     }
+
+    setState(() => _isSubmitting = true);
 
     try {
       final appointmentId = await ref
           .read(appointmentProvider.notifier)
           .bookAppointment(
             doctorId: widget.doctorId,
-            date: _selectedDate!,
+            date: _selectedDate,
             timeSlot: _selectedSlot!,
             patientName: _nameController.text.trim(),
             phone: _phoneController.text.trim(),
@@ -371,14 +445,22 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
 
       HapticFeedback.mediumImpact();
 
-      context.push('/confirmation/$appointmentId');
-    } catch (e) {
+      // Replace (not push) so Back never returns to a filled booking form.
+      context.pushReplacement('/confirmation/$appointmentId');
+    } on BookingException catch (e) {
       if (!mounted) return;
-
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(e.toString())));
+      _showMessage(e.message);
+    } catch (_) {
+      if (!mounted) return;
+      _showMessage('Something went wrong. Please try again.');
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
     }
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Widget _sectionTitle(String title) {

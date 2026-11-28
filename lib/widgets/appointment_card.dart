@@ -21,29 +21,19 @@ class AppointmentCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isCancelled = appointment.status == AppointmentStatus.cancelled;
+    final status = appointment.effectiveStatus;
 
-    final isCompleted = appointment.status == AppointmentStatus.completed;
+    final statusColor = switch (status) {
+      AppointmentStatus.cancelled => AppColors.error,
+      AppointmentStatus.completed => AppColors.success,
+      AppointmentStatus.upcoming => AppColors.primary,
+    };
 
-    final isPast = DateUtils.dateOnly(
-      appointment.date,
-    ).isBefore(DateUtils.dateOnly(DateTime.now()));
-
-    final statusColor = isCancelled
-        ? AppColors.error
-        : isCompleted
-        ? AppColors.success
-        : isPast
-        ? AppColors.textSecondary
-        : AppColors.primary;
-
-    final statusLabel = isCancelled
-        ? 'Cancelled'
-        : isCompleted
-        ? 'Completed'
-        : isPast
-        ? 'Past'
-        : 'Upcoming';
+    final statusLabel = switch (status) {
+      AppointmentStatus.cancelled => 'Cancelled',
+      AppointmentStatus.completed => 'Completed',
+      AppointmentStatus.upcoming => 'Upcoming',
+    };
 
     return Container(
       padding: const EdgeInsets.all(16),

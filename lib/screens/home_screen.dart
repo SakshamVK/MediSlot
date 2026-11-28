@@ -2,33 +2,85 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-// import 'package:medislot/services/notification_service.dart';
 
 import '../core/theme/app_colors.dart';
+import '../models/doctor.dart';
 import '../providers/doctor_provider.dart';
 import '../widgets/doctor_card.dart';
+import '../widgets/doctor_image.dart';
 import '../widgets/speciality_chip.dart';
 
-class HomeScreen extends ConsumerWidget {
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
-  static const List<Map<String, dynamic>> specialties = [
-    {'name': 'All', 'icon': Icons.grid_view_rounded},
-    {'name': 'Cardiology', 'icon': Icons.favorite_rounded},
-    {'name': 'Dermatology', 'icon': Icons.face_rounded},
-    {'name': 'Orthopaedics', 'icon': Icons.accessibility_new_rounded},
-    {'name': 'Neurology', 'icon': Icons.psychology_rounded},
-    {'name': 'Paediatrics', 'icon': Icons.child_care_rounded},
-  ];
+  @override
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  static const Map<String, IconData> _specialtyIcons = {
+    'All': Icons.grid_view_rounded,
+    'Cardiology': Icons.favorite_rounded,
+    'Dermatology': Icons.face_rounded,
+    'Orthopaedics': Icons.accessibility_new_rounded,
+    'Neurology': Icons.psychology_rounded,
+    'Paediatrics': Icons.child_care_rounded,
+    'General Physician': Icons.medical_services_rounded,
+  };
+
+  late final TextEditingController _searchController;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  void initState() {
+    super.initState();
+
+    // The search text lives in a provider, so restore it when the screen
+    // is rebuilt (e.g. after navigating away and back).
+    _searchController = TextEditingController(
+      text: ref.read(doctorSearchProvider),
+    );
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  String _greeting() {
+    final hour = DateTime.now().hour;
+
+    if (hour < 12) return 'Good morning,';
+    if (hour < 17) return 'Good afternoon,';
+    return 'Good evening,';
+  }
+
+  void _clearSearch() {
+    _searchController.clear();
+    ref.read(doctorSearchProvider.notifier).state = '';
+  }
+
+  void _clearFilters() {
+    _clearSearch();
+    ref.read(selectedSpecialtyProvider.notifier).state = 'All';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final allDoctors = ref.watch(doctorListProvider);
     final doctors = ref.watch(filteredDoctorsProvider);
-    final featuredDoctors = ref.watch(doctorListProvider);
     final selectedSpecialty = ref.watch(selectedSpecialtyProvider);
     final search = ref.watch(doctorSearchProvider);
 
-    final featuredDoctor = featuredDoctors.first;
+    // Chips come from the data, so every doctor is reachable by specialty.
+    final specialties = [
+      'All',
+      ...{for (final d in allDoctors) d.specialty},
+    ];
+
+    final Doctor? featuredDoctor = allDoctors.isEmpty
+        ? null
+        : allDoctors.reduce((best, d) => d.rating > best.rating ? d : best);
 
     return Scaffold(
       body: SafeArea(
@@ -38,62 +90,45 @@ class HomeScreen extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
               sliver: SliverToBoxAdapter(child: _buildHeader()),
             ),
-
             SliverPadding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
-              sliver: SliverToBoxAdapter(child: _buildSearch(ref, search)),
+              sliver: SliverToBoxAdapter(child: _buildSearch(search)),
             ),
-
             SliverToBoxAdapter(
-              child: _buildSpecialties(ref, selectedSpecialty),
+              child: _buildSpecialties(specialties, selectedSpecialty),
             ),
-
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
-              sliver: SliverToBoxAdapter(
-                child: _buildSectionHeader('Top Doctor', 'Recommended for you'),
+            if (featuredDoctor != null) ...[
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
+                sliver: SliverToBoxAdapter(
+                  child: _buildSectionHeader(
+                    'Top Doctor',
+                    'Highest rated on MediSlot',
+                  ),
+                ),
               ),
-            ),
-
-            // SliverPadding(
-            //   padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
-            //   sliver: SliverToBoxAdapter(
-            //     child: FloatingActionButton(
-            //       onPressed: () async {
-            //         await NotificationService.instance.requestPermission();
-            //         await NotificationService.instance
-            //             .scheduleTestNotification();
-            //       },
-            //     ),
-            //   ),
-            // ),
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              sliver: SliverToBoxAdapter(
-                child: _buildFeaturedDoctor(context, featuredDoctor),
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                sliver: SliverToBoxAdapter(
+                  child: _buildFeaturedDoctor(context, featuredDoctor),
+                ),
               ),
-            ),
-
+            ],
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(20, 28, 20, 12),
               sliver: SliverToBoxAdapter(
                 child: _buildSectionHeader(
                   'Find Your Doctor',
-                  '${doctors.length} doctors available',
+                  doctors.length == 1
+                      ? '1 doctor available'
+                      : '${doctors.length} doctors available',
                 ),
               ),
             ),
-
             if (doctors.isEmpty)
-              const SliverFillRemaining(
+              SliverFillRemaining(
                 hasScrollBody: false,
-                child: Center(
-                  child: Text(
-                    'No doctors found.\nTry another search or specialty.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: AppColors.textSecondary),
-                  ),
-                ),
+                child: _buildEmptyState(),
               )
             else
               SliverPadding(
@@ -139,6 +174,44 @@ class HomeScreen extends ConsumerWidget {
     );
   }
 
+  Widget _buildEmptyState() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.search_off_rounded,
+              size: 56,
+              color: AppColors.textSecondary.withValues(alpha: 0.6),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'No doctors found',
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.bold,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Try another search or specialty.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 16),
+            OutlinedButton(
+              onPressed: _clearFilters,
+              child: const Text('Clear filters'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildHeader() {
     return Row(
       children: [
@@ -146,9 +219,12 @@ class HomeScreen extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Good afternoon,',
-                style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
+              Text(
+                _greeting(),
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 14,
+                ),
               ),
               const SizedBox(height: 4),
               const Text(
@@ -160,8 +236,8 @@ class HomeScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 8),
-              Row(
-                children: const [
+              const Row(
+                children: [
                   Icon(
                     Icons.location_on_outlined,
                     size: 16,
@@ -197,8 +273,10 @@ class HomeScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildSearch(WidgetRef ref, String search) {
+  Widget _buildSearch(String search) {
     return TextField(
+      controller: _searchController,
+      textInputAction: TextInputAction.search,
       onChanged: (value) {
         ref.read(doctorSearchProvider.notifier).state = value;
       },
@@ -210,9 +288,8 @@ class HomeScreen extends ConsumerWidget {
         ),
         suffixIcon: search.isNotEmpty
             ? IconButton(
-                onPressed: () {
-                  ref.read(doctorSearchProvider.notifier).state = '';
-                },
+                tooltip: 'Clear search',
+                onPressed: _clearSearch,
                 icon: const Icon(Icons.close_rounded),
               )
             : null,
@@ -220,7 +297,7 @@ class HomeScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildSpecialties(WidgetRef ref, String selectedSpecialty) {
+  Widget _buildSpecialties(List<String> specialties, String selected) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -243,13 +320,12 @@ class HomeScreen extends ConsumerWidget {
             itemCount: specialties.length,
             separatorBuilder: (_, __) => const SizedBox(width: 9),
             itemBuilder: (context, index) {
-              final item = specialties[index];
-              final name = item['name'] as String;
+              final name = specialties[index];
 
               return SpecialtyChip(
                 label: name,
-                icon: item['icon'] as IconData,
-                isSelected: selectedSpecialty == name,
+                icon: _specialtyIcons[name] ?? Icons.local_hospital_rounded,
+                isSelected: selected == name,
                 onTap: () {
                   HapticFeedback.selectionClick();
                   ref.read(selectedSpecialtyProvider.notifier).state = name;
@@ -283,7 +359,7 @@ class HomeScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildFeaturedDoctor(BuildContext context, dynamic doctor) {
+  Widget _buildFeaturedDoctor(BuildContext context, Doctor doctor) {
     return InkWell(
       onTap: () {
         context.push('/doctor/${doctor.id}');
@@ -299,22 +375,7 @@ class HomeScreen extends ConsumerWidget {
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(14),
-              child: Image.network(
-                doctor.imageUrl,
-                width: 90,
-                height: 110,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Container(
-                  width: 90,
-                  height: 110,
-                  color: AppColors.primaryLight,
-                  child: const Icon(
-                    Icons.person,
-                    size: 40,
-                    color: AppColors.primary,
-                  ),
-                ),
-              ),
+              child: DoctorImage(url: doctor.imageUrl, width: 90, height: 110),
             ),
             const SizedBox(width: 14),
             Expanded(

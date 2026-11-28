@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/theme/app_colors.dart';
 import '../models/doctor.dart';
+import 'doctor_image.dart';
 
 class DoctorCard extends StatelessWidget {
   final Doctor doctor;
@@ -26,22 +27,7 @@ class DoctorCard extends StatelessWidget {
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(14),
-              child: Image.network(
-                doctor.imageUrl,
-                width: 88,
-                height: 100,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Container(
-                  width: 88,
-                  height: 100,
-                  color: AppColors.primaryLight,
-                  child: const Icon(
-                    Icons.person,
-                    size: 40,
-                    color: AppColors.primary,
-                  ),
-                ),
-              ),
+              child: DoctorImage(url: doctor.imageUrl, width: 88, height: 100),
             ),
             const SizedBox(width: 14),
             Expanded(

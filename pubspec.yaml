@@ -1,5 +1,5 @@
 name: medislot
-description: "A new Flutter project."
+description: "MediSlot - book, reschedule and cancel clinic appointments with reminders."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -39,8 +39,6 @@ dependencies:
   shared_preferences: ^2.5.3
   flutter_local_notifications: ^20.1.0
   intl: ^0.20.2
-  flutter_svg: ^2.2.3
-  google_fonts: ^6.3.2
   uuid: ^4.6.0
   timezone: ^0.10.1
   flutter_timezone: ^5.1.1
@@ -55,6 +53,7 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^5.0.0
+  flutter_launcher_icons: ^0.14.3
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -97,3 +96,12 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+# Generate launcher icons with:  dart run flutter_launcher_icons
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/icon/app_icon.png"
+  adaptive_icon_background: "#087E78"
+  adaptive_icon_foreground: "assets/icon/app_icon_foreground.png"
+  remove_alpha_ios: true

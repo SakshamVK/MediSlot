@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../providers/doctor_provider.dart';
+import '../../widgets/doctor_image.dart';
 
 class DoctorDetailScreen extends ConsumerWidget {
   final String doctorId;
@@ -12,9 +13,14 @@ class DoctorDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final doctors = ref.watch(doctorListProvider);
+    final doctor = ref.watch(doctorByIdProvider(doctorId));
 
-    final doctor = doctors.firstWhere((d) => d.id == doctorId);
+    if (doctor == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Doctor Profile')),
+        body: const Center(child: Text('Doctor not found')),
+      );
+    }
 
     return Scaffold(
       body: CustomScrollView(
@@ -33,21 +39,11 @@ class DoctorDetailScreen extends ConsumerWidget {
                   Center(
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(24),
-                      child: Image.network(
-                        doctor.imageUrl,
+                      child: DoctorImage(
+                        url: doctor.imageUrl,
                         width: 150,
                         height: 160,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => Container(
-                          width: 150,
-                          height: 160,
-                          color: AppColors.primaryLight,
-                          child: const Icon(
-                            Icons.person,
-                            size: 70,
-                            color: AppColors.primary,
-                          ),
-                        ),
+                        iconSize: 70,
                       ),
                     ),
                   ),

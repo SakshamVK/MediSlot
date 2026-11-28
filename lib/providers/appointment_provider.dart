@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:uuid/uuid.dart';
 
+import '../core/errors/booking_exception.dart';
+import '../core/utils/slot_time.dart';
 import '../data/mock_doctors.dart';
 import '../models/appointment.dart';
 import '../services/notification_service.dart';
@@ -21,6 +25,8 @@ class AppointmentNotifier extends StateNotifier<List<Appointment>> {
   final StorageService _storage;
   final _uuid = const Uuid();
 
+  /// Completes once saved appointments have been loaded from storage.
+  /// (Reminder syncing runs afterwards in the background.)
   late final Future<void> initialized;
 
   AppointmentNotifier(this._storage) : super([]) {
@@ -29,7 +35,7 @@ class AppointmentNotifier extends StateNotifier<List<Appointment>> {
 
   Future<void> _loadAppointments() async {
     state = await _storage.loadAppointments();
-    await _syncReminders();
+    unawaited(_syncReminders());
   }
 
   Future<void> _save() async {
@@ -55,40 +61,6 @@ class AppointmentNotifier extends StateNotifier<List<Appointment>> {
     });
   }
 
-  DateTime _getAppointmentDateTime(Appointment appointment) {
-    final match = RegExp(
-      r'^(\d{1,2}):(\d{2})\s*(AM|PM)$',
-      caseSensitive: false,
-    ).firstMatch(appointment.timeSlot.trim());
-
-    if (match == null) {
-      throw FormatException(
-        'Invalid appointment time: ${appointment.timeSlot}',
-      );
-    }
-
-    var hour = int.parse(match.group(1)!);
-    final minute = int.parse(match.group(2)!);
-    final period = match.group(3)!.toUpperCase();
-
-    if (hour < 1 || hour > 12 || minute > 59) {
-      throw FormatException(
-        'Invalid appointment time: ${appointment.timeSlot}',
-      );
-    }
-
-    if (period == 'PM' && hour != 12) hour += 12;
-    if (period == 'AM' && hour == 12) hour = 0;
-
-    return DateTime(
-      appointment.date.year,
-      appointment.date.month,
-      appointment.date.day,
-      hour,
-      minute,
-    );
-  }
-
   String _getDoctorName(String doctorId) {
     final matches = mockDoctors.where((doctor) => doctor.id == doctorId);
     return matches.isNotEmpty ? matches.first.name : 'your doctor';
@@ -107,7 +79,7 @@ class AppointmentNotifier extends StateNotifier<List<Appointment>> {
       await NotificationService.instance.scheduleAppointmentReminder(
         appointmentId: appointment.id,
         doctorName: _getDoctorName(appointment.doctorId),
-        appointmentDateTime: _getAppointmentDateTime(appointment),
+        appointmentDateTime: appointment.startsAt,
       );
     } catch (error) {
       debugPrint('Reminder scheduling error: $error');
@@ -115,7 +87,9 @@ class AppointmentNotifier extends StateNotifier<List<Appointment>> {
   }
 
   Future<void> _syncReminders() async {
-    for (final appointment in state) {
+    final appointments = List<Appointment>.of(state);
+
+    for (final appointment in appointments) {
       if (appointment.status == AppointmentStatus.upcoming) {
         await _scheduleReminder(appointment);
       } else {
@@ -140,12 +114,20 @@ class AppointmentNotifier extends StateNotifier<List<Appointment>> {
 
     final normalizedDate = DateTime(date.year, date.month, date.day);
 
+    if (isSlotInPast(normalizedDate, timeSlot)) {
+      throw const BookingException(
+        'That time has already passed. Please pick another slot.',
+      );
+    }
+
     if (_hasConflict(
       doctorId: doctorId,
       date: normalizedDate,
       timeSlot: timeSlot,
     )) {
-      throw Exception('This appointment slot is already booked.');
+      throw const BookingException(
+        'This slot is already booked. Please pick another time.',
+      );
     }
 
     final appointment = Appointment(
@@ -208,16 +190,24 @@ class AppointmentNotifier extends StateNotifier<List<Appointment>> {
     final index = state.indexWhere((a) => a.id == id);
 
     if (index == -1) {
-      throw Exception('Appointment not found.');
+      throw const BookingException('Appointment not found.');
     }
 
     final current = state[index];
 
     if (current.status != AppointmentStatus.upcoming) {
-      throw Exception('Only upcoming appointments can be rescheduled.');
+      throw const BookingException(
+        'Only upcoming appointments can be rescheduled.',
+      );
     }
 
     final normalizedDate = DateTime(date.year, date.month, date.day);
+
+    if (isSlotInPast(normalizedDate, timeSlot)) {
+      throw const BookingException(
+        'That time has already passed. Please pick another slot.',
+      );
+    }
 
     if (_hasConflict(
       doctorId: current.doctorId,
@@ -225,7 +215,9 @@ class AppointmentNotifier extends StateNotifier<List<Appointment>> {
       timeSlot: timeSlot,
       excludeId: id,
     )) {
-      throw Exception('This appointment slot is already booked.');
+      throw const BookingException(
+        'This slot is already booked. Please pick another time.',
+      );
     }
 
     final updated = current.copyWith(date: normalizedDate, timeSlot: timeSlot);
